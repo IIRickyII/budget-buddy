@@ -1,0 +1,41 @@
+{
+  "name": "budget-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A monthly budget planner with Claude built in. Runs on your computer (with an MCP server for Claude Desktop and Claude Code) or entirely in your browser on GitHub Pages.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch src/server/index.ts --dev",
+    "build": "vite build",
+    "start": "vite build && node src/server/index.ts",
+    "serve": "node src/server/index.ts",
+    "mcp": "node src/mcp/server.ts",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "build:pages": "VITE_RUNTIME=browser vite build --base=${PAGES_BASE:-/budget-buddy/}"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.0",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

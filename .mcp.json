@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "budget-buddy": {
+      "command": "sh",
+      "args": ["-c", "exec node \"$(printenv CLAUDE_PROJECT_DIR || pwd)/src/mcp/server.ts\""]
+    }
+  }
+}
