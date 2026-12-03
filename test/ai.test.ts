@@ -85,6 +85,7 @@ test("chat: logs a transaction through the tool loop and streams events", async 
   const tools = first!.body.tools as { name: string; type?: string; model?: string }[];
   assert.equal(tools.find((t) => t.name === "advisor")?.model, "claude-opus-5-5");
   for (const name of ["research_web", "add_transaction", "get_budget_overview", "plan_month"]) assert.ok(tools.some((t) => t.name === name), name);
+  for (const name of ["delete_transaction", "delete_setup_item"]) assert.ok(!tools.some((t) => t.name === name), `Buddy can't ${name}`);
   assert.equal("temperature" in first!.body, false);
 
   // The second call carries the tool result.
@@ -131,12 +132,13 @@ test("chat: a refusal is reported and not stored", async () => {
 });
 
 test("chat: DELETE starts a new conversation; chat without Claude connected is a 400", async () => {
-  const { call } = setup();
+  const { budget, call } = setup();
   mock.reply(streamReply([{ type: "text", text: "Hi" }], "end_turn"));
   await chat(call, "hi");
   assert.equal(((await (await call("GET", "/chat")).json()) as { turns: ChatTurn[] }).turns.length, 2);
   assert.equal((await call("DELETE", "/chat")).status, 200);
   assert.deepEqual(((await (await call("GET", "/chat")).json()) as { turns: ChatTurn[] }).turns, []);
+  assert.equal(budget.get<{ n: number }>("SELECT count(*) AS n FROM conversations")!.n, 1, "the old chat is deleted, not kept in the budget file");
 
   const saved = process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
@@ -147,6 +149,21 @@ test("chat: DELETE starts a new conversation; chat without Claude connected is a
   } finally {
     process.env.ANTHROPIC_API_KEY = saved;
   }
+});
+
+test("chat: a chat past the size limit asks for a new chat instead of calling Claude", async () => {
+  const { budget, call } = setup();
+  const { MAX_CONVERSATION_CHARS } = await import("../src/server/ai/conversations.ts");
+  const long = JSON.stringify([
+    { role: "user", content: "x".repeat(MAX_CONVERSATION_CHARS) },
+    { role: "assistant", content: "ok" },
+  ]);
+  budget.run("INSERT INTO conversations (messages) VALUES (?)", long);
+  const before = mock.messageCalls().length;
+  const events = await chat(call, "one more thing");
+  assert.equal(events.at(-1)!.type, "error");
+  assert.match((events.at(-1) as { message: string }).message, /Start a new chat/);
+  assert.equal(mock.messageCalls().length, before, "nothing was sent to Claude");
 });
 
 test("claude key: bad key rejected, good key saved, delete clears it", async () => {

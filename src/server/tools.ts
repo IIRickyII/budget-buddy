@@ -26,6 +26,8 @@ export interface ToolDef<N extends string = string, S extends z.ZodObject = z.Zo
   input: S;
   /** readOnly: no writes. destructive: deletes or overwrites data. */
   hints: { readOnly: boolean; destructive?: boolean };
+  /** false keeps the tool away from Buddy, the in-app chat. Nobody approves each of Buddy's calls, and text it reads (web results, imported descriptions) could ask for one, so deleting records stays a button in the app (and an MCP tool, where the client asks first). */
+  chat?: false;
   run: (budget: Budget, input: z.output<S>) => R;
 }
 
@@ -114,6 +116,7 @@ export const TOOLS = [
     description: "Delete one transaction by id. Confirm with the user first unless they asked for it.",
     input: z.object({ id }),
     hints: { readOnly: false, destructive: true },
+    chat: false,
     run: (b, i) => b.deleteTransaction(i.id),
   }),
   tool({
@@ -232,6 +235,7 @@ export const TOOLS = [
     description: "Delete an income source, bill or goal by id. A deleted goal's category and history stay. Confirm with the user first unless they asked for it.",
     input: z.object({ kind: z.enum(["income", "bill", "goal"]), id }),
     hints: { readOnly: false, destructive: true },
+    chat: false,
     run: (b, i) => b.deleteSetupItem(i.kind, i.id),
   }),
 ];

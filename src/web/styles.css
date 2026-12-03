@@ -282,3 +282,26 @@ main { max-width: 1120px; margin: 0 auto; padding: 32px; }
   .btn:hover, .btn:active { transform: none; }
 }
 .ledger .num + th, .ledger .num + td { padding-left: 20px; }
+
+/* Account screens */
+.dot-warn { background: var(--warn); border-color: var(--warn); }
+.sync-badge { margin-top: 0; }
+.link-btn { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--p-action); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; text-align: left; }
+.link-btn:hover { text-decoration-thickness: 2px; }
+.auth { display: grid; gap: 24px; justify-items: center; align-content: start; min-height: 100vh; padding: 48px 16px; }
+.auth-card { width: min(480px, 100%); border: 1px solid var(--rule); border-radius: var(--r); padding: 32px 24px; display: grid; gap: 16px; background: var(--p-bg); }
+.auth-card h1 { font-size: clamp(26px, 5vw, 32px); }
+.auth-intro { color: var(--p-muted); }
+.auth-links { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; }
+.stack { display: grid; gap: 16px; }
+.password-row { display: flex; gap: 8px; }
+.password-row .btn { flex: none; min-width: 76px; }
+.check-row { display: flex; gap: 12px; align-items: center; }
+.check-row label { font-weight: 500; }
+.recovery-code { font-size: clamp(18px, 5vw, 24px); letter-spacing: 0.04em; line-height: 1.4; padding: 20px 16px; background: var(--p-surface); border-radius: var(--r); text-align: center; text-wrap: balance; user-select: all; }
+.recovery-code span { display: inline-block; white-space: nowrap; }
+.status-good { color: var(--good); font-weight: 500; }
+.modal-wrap { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
+.modal-scrim { position: absolute; inset: 0; background: rgba(17, 17, 17, 0.45); }
+.modal { position: relative; width: min(520px, 100%); max-height: 100%; overflow-y: auto; background: var(--p-bg); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 24px; display: grid; gap: 16px; }
+.modal:focus { outline: none; }

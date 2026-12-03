@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useApp } from "./app-state.tsx";
 import { Chrome } from "./components/Chrome.tsx";
 import { useRoute } from "./route.ts";
@@ -7,6 +8,9 @@ import { PlanPage } from "./pages/Plan.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { SetupPage } from "./pages/Setup.tsx";
 import { TransactionsPage } from "./pages/Transactions.tsx";
+
+// Only the account build loads the account page (and with it the Firebase code).
+const AccountPage = import.meta.env.VITE_RUNTIME === "browser" ? lazy(() => import("./account/AccountPage.tsx").then((m) => ({ default: m.AccountPage }))) : null;
 
 export function App() {
   const { state, loadError } = useApp();
@@ -28,7 +32,11 @@ export function App() {
   }
   return (
     <Chrome route={route} nav>
-      {route === "/plan" ? <PlanPage /> : route === "/transactions" ? <TransactionsPage /> : route === "/setup" ? <SetupPage /> : route === "/settings" ? <SettingsPage /> : <Dashboard />}
+      {route === "/plan" ? <PlanPage /> : route === "/transactions" ? <TransactionsPage /> : route === "/setup" ? <SetupPage /> : route === "/settings" ? <SettingsPage /> : route === "/account" && AccountPage ? (
+          <Suspense fallback={<p className="muted">Loading</p>}>
+            <AccountPage />
+          </Suspense>
+        ) : <Dashboard />}
     </Chrome>
   );
 }

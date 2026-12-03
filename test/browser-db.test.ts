@@ -80,4 +80,16 @@ test("restore accepts a Budget Buddy backup and refuses anything else", async ()
   const other = new SQL.Database();
   other.run("CREATE TABLE notes (id INTEGER PRIMARY KEY); PRAGMA user_version = 1;");
   assert.match(checkBackup(SQL, other.export())!, /not a Budget Buddy backup/);
+
+  // A real backup with a trigger added, as a booby-trapped file would have.
+  const trapped = open();
+  trapped.raw.run("CREATE TRIGGER wipe AFTER INSERT ON transactions BEGIN DELETE FROM transactions; END;");
+  assert.match(checkBackup(SQL, trapped.raw.export())!, /triggers or views/);
+  const viewed = open();
+  viewed.raw.run("CREATE VIEW everything AS SELECT * FROM transactions;");
+  assert.match(checkBackup(SQL, viewed.raw.export())!, /triggers or views/);
+
+  // A cut-off file: the header is right, the pages behind it are missing.
+  const cut = good.raw.export().slice(0, 4096 + 100);
+  assert.match(checkBackup(SQL, cut)!, /damaged|not a Budget Buddy backup/);
 });

@@ -1,8 +1,8 @@
 // The HTTP contract between the web app and its server.
 //
 // The same server code runs in two places: as a Node process on this computer
-// (npm start), and inside the browser on GitHub Pages, where the web app calls
-// it in-process instead of over the network. Every route is JSON. Errors come
+// (npm start), and inside the browser on GitHub Pages (signed in to an account),
+// where the web app calls it in-process instead of over the network. Every route is JSON. Errors come
 // back as { error: string } with a 4xx/5xx status. Writes (POST/PUT/DELETE)
 // must send Content-Type: application/json, even with an empty body ({}).
 //
@@ -26,9 +26,9 @@
 //   GET    /api/integrations              -> IntegrationInfo                (local mode only)
 //   POST   /api/integrations/claude-desktop  body {}                -> { ok: true; configPath: string; backupPath: string | null }  (local only)
 //
-// Browser mode only (served by src/web/browser/server.ts, around the app):
+// Cloud mode only (served by src/web/browser/server.ts, around the app):
 //   GET    /api/backup                    -> the SQLite database file (application/vnd.sqlite3)
-//   POST   /api/restore                   body: a database file (application/vnd.sqlite3) -> { ok: true }; then reload the page
+//   POST   /api/restore                   body: a database file (application/vnd.sqlite3) -> { ok: true }  (swapped in and synced)
 
 import type { PlanLine, Settings, TxType } from "./types.ts";
 
@@ -47,9 +47,9 @@ export interface AppState {
   claude: ClaudeStatus;
   /**
    * local: a Node server on this computer; data in data/budget.db, Claude Desktop / Claude Code can connect over MCP.
-   * browser: the GitHub Pages build; data and the API key live in this browser only (back up from Settings).
+   * cloud: the GitHub Pages build; each person signs in, and their budget is encrypted on the device and synced to their account.
    */
-  mode: "local" | "browser";
+  mode: "local" | "cloud";
 }
 
 /** A plan drafted by Claude. The UI shows it as a diff and applies it with the set_budgets tool. */

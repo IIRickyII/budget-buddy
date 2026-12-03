@@ -1,4 +1,8 @@
-// The browser's own database (IndexedDB) holding the SQLite file's bytes.
+// The browser's own database (IndexedDB): this device's copy of the signed-in
+// user's budget and key, and the budget saved before accounts existed.
+
+import type { LegacyBudget } from "../cloud/account.ts";
+import type { LocalCache } from "../cloud/types.ts";
 
 const STORE = "files";
 let opened: Promise<IDBDatabase> | null = null;
@@ -25,6 +29,19 @@ async function inStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore)
 
 export const loadFile = (name: string) => inStore<Uint8Array | undefined>("readonly", (s) => s.get(name));
 
-export async function saveFile(name: string, bytes: Uint8Array): Promise<void> {
-  await inStore("readwrite", (s) => s.put(bytes, name));
-}
+
+export const deviceCache: LocalCache = {
+  get: <T>(key: string) => inStore<T | undefined>("readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
+  put: async (key, value) => {
+    await inStore("readwrite", (s) => s.put(value, key));
+  },
+  delete: async (key) => {
+    await inStore("readwrite", (s) => s.delete(key));
+  },
+};
+
+/** The budget this browser kept before accounts existed (stored under "budget.db"). */
+export const legacyBudget: LegacyBudget = {
+  load: () => loadFile("budget.db"),
+  remove: () => deviceCache.delete("budget.db"),
+};

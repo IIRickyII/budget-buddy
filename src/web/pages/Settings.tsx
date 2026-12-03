@@ -71,7 +71,7 @@ function ClaudeSection() {
   const [busy, setBusy] = useState(false);
   if (!state) return null;
   const { connected, source } = state.claude;
-  const inBrowser = state.mode === "browser";
+  const cloud = state.mode === "cloud";
   const apply = (status: ClaudeStatus) => setState({ ...state, claude: status });
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,10 +100,10 @@ function ClaudeSection() {
     <>
       <p>
         <span className={connected ? "dot dot-good" : "dot"} aria-hidden="true" />{" "}
-        {connected ? (source === "env" ? "Connected with a key from an environment variable." : `Connected with the key saved ${inBrowser ? "in this browser" : "on this computer"}.`) : "Not connected."}
+        {connected ? (source === "env" ? "Connected with a key from an environment variable." : `Connected with the key saved ${cloud ? "in your account" : "on this computer"}.`) : "Not connected."}
       </p>
       <form onSubmit={save} noValidate>
-        <Field label="Anthropic API key" hint={inBrowser ? "The key stays in this browser and is sent only to Anthropic." : "The key stays on this computer, in data/secrets.json."} error={error}>
+        <Field label="Anthropic API key" hint={cloud ? "Your key is encrypted on this device and saved to your account, so it works wherever you sign in." : "The key stays on this computer, in data/secrets.json."} error={error}>
           {(p) => <input {...p} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />}
         </Field>
         <div className="btn-row">
@@ -123,8 +123,8 @@ function ClaudeSection() {
 
 function Integrations() {
   const { state } = useApp();
-  if (state?.mode === "browser") {
-    return <p>This copy of Budget Buddy runs in your browser, so Buddy (the chat) is how Claude helps here. Claude Desktop and Claude Code connect to a copy running on your own computer with npm start; the README explains how, and a backup from this page moves your data there.</p>;
+  if (state?.mode === "cloud") {
+    return <p>This copy of Budget Buddy runs in your browser, so Buddy (the chat) is how Claude helps here. Claude Desktop and Claude Code connect to a copy running on your own computer; the README explains how, and a backup from this page moves your budget there.</p>;
   }
   return <LocalIntegrations />;
 }
@@ -229,7 +229,7 @@ function MemorySection() {
 
 function DataSection() {
   const { state, toast } = useApp();
-  const inBrowser = state?.mode === "browser";
+  const cloud = state?.mode === "cloud";
   const [confirm, setConfirm] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -261,14 +261,14 @@ function DataSection() {
   };
   return (
     <>
-      {inBrowser ? (
+      {cloud ? (
         <>
-          <p>Your budget is saved in this browser only. Back it up now and then: the file restores here or on another device, and opens in the copy on your computer (as data/budget.db).</p>
+          <p>Your budget is saved to your account, encrypted, and syncs between your devices. You can still back it up: the file restores into any account and opens in the copy on your computer (as data/budget.db).</p>
           <p className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => save("/api/backup", `budget-buddy-${today}.db`)}>Back up</button>
             <button type="button" className="btn btn-secondary" onClick={() => save("/api/export", `budget-buddy-${today}.json`)}>Export as JSON</button>
           </p>
-          <Field label="Restore from a backup" hint="Replaces everything in this browser with the backup file (.db).">
+          <Field label="Restore from a backup" hint="Replaces the budget in your account, and on your other devices, with the backup file (.db).">
             {(p) => <input {...p} type="file" accept=".db,.sqlite,application/vnd.sqlite3" disabled={restoring} onChange={(e) => void restore(e.target.files?.[0])} />}
           </Field>
         </>
@@ -277,7 +277,7 @@ function DataSection() {
       )}
       <ErrorNote message={problem} />
       <form onSubmit={erase}>
-        <Field label="Type ERASE to confirm" hint={`This deletes every transaction, plan, memory and setting ${inBrowser ? "in this browser" : "on this computer"}. ${inBrowser ? "Back up" : "Export"} first if you want a copy.`}>
+        <Field label="Type ERASE to confirm" hint={`This deletes every transaction, plan, memory and setting ${cloud ? "in your account, on every device" : "on this computer"}. ${cloud ? "Back up" : "Export"} first if you want a copy.`}>
           {(p) => <input {...p} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />}
         </Field>
         <button className="btn btn-danger-solid" disabled={confirm !== "ERASE"}>Erase all data</button>

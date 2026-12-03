@@ -43,12 +43,12 @@ export function aiRoutes(budget: Budget, platform: Platform): Hono {
   routes.put("/claude/key", async (c) => {
     const { apiKey } = KeyBody.parse(await c.req.json());
     await verifyKey(platform, apiKey);
-    platform.keys.set(apiKey);
+    await platform.keys.set(apiKey);
     return c.json(claudeStatus(platform));
   });
 
-  routes.delete("/claude/key", (c) => {
-    platform.keys.clear();
+  routes.delete("/claude/key", async (c) => {
+    await platform.keys.clear();
     return c.json(claudeStatus(platform));
   });
 

@@ -9,16 +9,26 @@ import { summarizeTool } from "./summaries.ts";
 export interface Conversation {
   id: number;
   messages: BetaMessageParam[];
+  /** Characters of stored JSON. */
+  size: number;
 }
 
+/**
+ * Past this size Buddy asks for a new chat: every turn sends the whole conversation to Claude, and the
+ * budget file that syncs between devices carries it.
+ */
+export const MAX_CONVERSATION_CHARS = 1_000_000;
+
+/** Starts a new chat. Earlier chats can't be opened again, so they are deleted instead of piling up in the budget file. */
 export function newConversation(budget: Budget): number {
+  budget.run("DELETE FROM conversations");
   return Number(budget.run("INSERT INTO conversations (messages) VALUES ('[]')").lastInsertRowid);
 }
 
 export function loadConversation(budget: Budget): Conversation {
   const row = budget.get<{ id: number; messages: string }>("SELECT id, messages FROM conversations ORDER BY id DESC LIMIT 1");
-  if (!row) return { id: newConversation(budget), messages: [] };
-  return { id: row.id, messages: JSON.parse(row.messages) as BetaMessageParam[] };
+  if (!row) return { id: newConversation(budget), messages: [], size: 2 };
+  return { id: row.id, messages: JSON.parse(row.messages) as BetaMessageParam[], size: row.messages.length };
 }
 
 export function saveConversation(budget: Budget, id: number, messages: BetaMessageParam[]): void {

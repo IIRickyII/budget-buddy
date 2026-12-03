@@ -21,8 +21,6 @@ export function summarizeTool(name: string, input: unknown, output: unknown, ok:
     }
     case "update_transaction":
       return `Updated transaction ${o.id ?? i.id}`;
-    case "delete_transaction":
-      return `Deleted transaction ${i.id}`;
     case "get_budget_overview":
       return `Read ${monthName(o.month ?? i.month)}'s budget`;
     case "get_insights":

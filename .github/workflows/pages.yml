@@ -1,8 +1,19 @@
 name: Deploy to GitHub Pages
 
-# Every push to main checks the code and publishes the browser version of
-# Budget Buddy. It runs entirely in the visitor's browser: each person's budget
-# lives in their own browser, and the site itself holds no data.
+# Every push to main checks the code (types, tests, and the account code
+# against the Firebase emulators), then publishes the browser version of
+# Budget Buddy. People sign in to their own accounts; each budget and API key
+# is encrypted on the person's device before it reaches Firebase, so neither
+# the site nor its operator can read them.
+#
+# The Firebase web settings come from the repository's Actions variables
+# (Settings > Secrets and variables > Actions > Variables). They identify the
+# project and are public by design; firestore.rules is what protects the data.
+#
+# Actions are pinned to commits; the comment beside each names its version.
+# The site is built in its own job that installs dependencies without running
+# their install scripts, apart from the tests and their tools (Java, the
+# Firebase emulators), and only the deploy job can publish.
 
 on:
   push:
@@ -11,40 +22,64 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: npm
+      # The Firebase emulators run on Java.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 21
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - id: pages
-        uses: actions/configure-pages@v6
+      - run: npm run test:cloud
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm run build:pages
         env:
-          PAGES_BASE: ${{ steps.pages.outputs.base_path }}/
-      - uses: actions/upload-pages-artifact@v5
+          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Only this job, which runs no project code, can publish.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

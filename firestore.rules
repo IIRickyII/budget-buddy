@@ -1,0 +1,82 @@
+rules_version = '2';
+
+// Budget Buddy's Cloud Firestore rules. Each signed-in person can read and
+// write only their own documents, and only in the shapes the app writes:
+//   users/{uid}                  profile: display name, key id, wrapped keys, encrypted API key, budget manifest
+//   users/{uid}/chunks/{v}_{i}   part i of the encrypted budget, version v
+// Everything sensitive is encrypted on the person's device before it arrives
+// (see src/web/cloud/crypto.ts), so these documents hold ciphertext only.
+// Anything not matched below is denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The 32-byte data key sealed with AES-GCM under a password or recovery code.
+    function isWrappedKey(k) {
+      return k is map
+        && k.keys().hasOnly(['salt', 'iterations', 'iv', 'data'])
+        && k.keys().hasAll(['salt', 'iterations', 'iv', 'data'])
+        && k.salt is bytes && k.salt.size() == 16
+        && k.iterations is int && k.iterations >= 100000 && k.iterations <= 10000000
+        && k.iv is bytes && k.iv.size() == 12
+        && k.data is bytes && k.data.size() == 48;
+    }
+
+    function isSealed(s, maxBytes) {
+      return s is map
+        && s.keys().hasOnly(['iv', 'data'])
+        && s.keys().hasAll(['iv', 'data'])
+        && s.iv is bytes && s.iv.size() == 12
+        && s.data is bytes && s.data.size() <= maxBytes;
+    }
+
+    function isManifest(m) {
+      return m is map
+        && m.keys().hasOnly(['version', 'chunks', 'iv', 'size', 'sha256'])
+        && m.keys().hasAll(['version', 'chunks', 'iv', 'size', 'sha256'])
+        && m.version is int && m.version >= 1
+        && m.chunks is int && m.chunks >= 1 && m.chunks <= 10
+        && m.iv is bytes && m.iv.size() == 12
+        && m.size is int && m.size >= 1 && m.size <= 9000000
+        && m.sha256 is bytes && m.sha256.size() == 32;
+    }
+
+    function isProfile(d) {
+      return d.keys().hasOnly(['displayName', 'keyId', 'passwordKey', 'recoveryKey', 'apiKey', 'budget'])
+        && d.keys().hasAll(['displayName', 'keyId', 'passwordKey', 'recoveryKey', 'apiKey', 'budget'])
+        && d.displayName is string && d.displayName.size() <= 60
+        && d.keyId is string && d.keyId.matches('^[0-9a-f]{32}$')
+        && isWrappedKey(d.passwordKey)
+        && isWrappedKey(d.recoveryKey)
+        && (d.apiKey == null || isSealed(d.apiKey, 1024))
+        && (d.budget == null || isManifest(d.budget));
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owner(uid);
+      // A new profile starts without a budget.
+      allow create: if owner(uid) && isProfile(request.resource.data) && request.resource.data.budget == null;
+      // The budget manifest only ever moves one version forward (or stays as it is).
+      allow update: if owner(uid) && isProfile(request.resource.data)
+        && (request.resource.data.budget == resource.data.budget
+            || (request.resource.data.budget != null
+                && request.resource.data.budget.version
+                   == (resource.data.budget == null ? 1 : resource.data.budget.version + 1)));
+
+      match /chunks/{chunk} {
+        allow read, delete: if owner(uid);
+        // Parts are written once, in the same transaction that moves the manifest to their version.
+        allow create: if owner(uid)
+          && chunk.matches('^[1-9][0-9]{0,9}_[0-9]$')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 950000
+          && int(chunk.split('_')[0]) == getAfter(/databases/$(database)/documents/users/$(uid)).data.budget.version;
+      }
+    }
+  }
+}
